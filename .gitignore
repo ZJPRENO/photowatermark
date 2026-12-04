@@ -1,0 +1,21 @@
+# Trae IDE 相关目录
+.trae/
+.trae-html-share-packages/
+
+# 截图临时目录
+.screenshots/
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 编辑器配置
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# 临时文件
+*.log
+*.tmp
+.cache/
