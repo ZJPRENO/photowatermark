@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>照片水印工具 - 免费在线批量加水印</title>
+  <meta name="description" content="免费在线给照片添加水印，支持文字和Logo水印，批量处理多图片，可自定义颜色、字体、大小、透明度、位置和旋转角度。所有处理在浏览器本地完成，保护隐私。">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <!-- JSZip CDN，用于批量ZIP打包下载 -->
+  <script src="https://unpkg.com/jszip@3.10.1/dist/jszip.min.js" onerror="this.src='https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'"></script>
+</head>
+<body>
+  <!-- 顶部导航 -->
+  <header class="header">
+    <div class="logo">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+        <polyline points="21 15 16 10 5 21"></polyline>
+      </svg>
+      <span>照片水印工具</span>
+    </div>
+    <div class="privacy-notice">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+      </svg>
+      <span>所有图片在本地浏览器处理，不会上传到服务器</span>
+    </div>
+  </header>
+
+  <!-- 主内容区 -->
+  <main class="main-container">
+    <!-- 左侧：图片列表 -->
+    <section class="sidebar">
+      <div class="sidebar-header">
+        <span class="sidebar-title">图片列表</span>
+        <button class="btn-icon" id="selectFilesBtn" title="添加图片">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </button>
+        <input type="file" id="fileInput" accept="image/*" multiple hidden>
+      </div>
+
+      <!-- 图片列表 -->
+      <div class="image-list" id="imageList">
+        <div class="image-list-header">
+          <span id="imageCount">已选 0 张</span>
+          <button class="btn-link" id="clearAllBtn">清空</button>
+        </div>
+        <div class="image-thumbs" id="imageThumbs"></div>
+        <!-- 空状态提示 -->
+        <div class="empty-list-tip" id="emptyListTip">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <polyline points="21 15 16 10 5 21"></polyline>
+          </svg>
+          <p>暂无图片</p>
+          <small>拖拽图片到右侧预览区上传</small>
+        </div>
+      </div>
+    </section>
+
+    <!-- 中间：大图预览 -->
+    <section class="workspace">
+      <!-- 预览区 -->
+      <div class="preview-area" id="previewArea">
+        <div class="preview-header">
+          <span class="preview-title">实时预览</span>
+          <div class="preview-header-right">
+            <div class="preview-filename" id="previewFilename">请先上传图片</div>
+            <button class="preview-zoom-btn" id="previewZoomBtn" title="点击放大">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <polyline points="9 21 3 21 3 15"></polyline>
+                <line x1="21" y1="3" x2="14" y2="10"></line>
+                <line x1="3" y1="21" x2="10" y2="14"></line>
+              </svg>
+              放大预览
+            </button>
+          </div>
+        </div>
+        <div class="preview-canvas-wrapper" id="previewCanvasWrapper">
+          <canvas id="previewCanvas" id="previewCanvas"></canvas>
+          <!-- 空状态：可拖拽上传 -->
+          <div class="preview-empty-state" id="previewEmptyState">
+            <div class="preview-empty-icon">
+              <svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+            </div>
+            <h3 class="preview-empty-title">拖拽图片到这里开始</h3>
+            <p class="preview-empty-subtitle">支持拖拽上传 PNG、JPG、WebP、GIF、BMP 等格式</p>
+            <div class="preview-empty-actions">
+              <button class="btn btn-primary" id="previewSelectBtn">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                选择图片文件
+              </button>
+              <span class="preview-empty-or">或</span>
+              <button class="btn btn-secondary" id="previewFolderBtn">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                </svg>
+                选择文件夹
+              </button>
+            </div>
+            <p class="preview-empty-tip">所有图片在本地浏览器处理，不会上传到服务器</p>
+          </div>
+          <!-- 拖拽悬停时显示的大覆盖层 -->
+          <div class="preview-drop-overlay" id="previewDropOverlay">
+            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <p>松开鼠标上传图片</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右侧：设置面板 + 导出按钮 -->
+    <aside class="right-panel">
+      <div class="settings-panel">
+        <!-- 标签页切换 -->
+        <div class="tab-bar">
+          <button class="tab-btn active" data-tab="text">文字水印</button>
+          <button class="tab-btn" data-tab="logo">Logo水印</button>
+          <button class="tab-btn" data-tab="position">位置/显示</button>
+          <button class="tab-btn" data-tab="export">导出设置</button>
+        </div>
+
+        <!-- 文字水印设置 -->
+        <div class="tab-content active" id="tab-text">
+          <div class="form-group">
+            <label>水印文字</label>
+            <input type="text" id="textContent" value="水印" placeholder="输入水印文字">
+          </div>
+          <div class="form-group">
+            <label>字体</label>
+            <select id="fontFamily">
+              <option value="Arial, sans-serif">Arial</option>
+              <option value="'Helvetica Neue', Helvetica, sans-serif">Helvetica Neue</option>
+              <option value="'Microsoft YaHei', 'PingFang SC', sans-serif">微软雅黑</option>
+              <option value="'SimHei', 'Heiti SC', sans-serif">黑体</option>
+              <option value="'SimSun', 'Songti SC', serif">宋体</option>
+              <option value="'Times New Roman', Times, serif">Times New Roman</option>
+              <option value="'Georgia', serif">Georgia</option>
+              <option value="'Courier New', Courier, monospace">Courier New</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>字号</label>
+            <div class="slider-with-value">
+              <input type="range" id="fontSize" min="10" max="200" value="40">
+              <span class="slider-value" id="fontSizeValue">40px</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>颜色</label>
+            <div class="color-picker-wrapper">
+              <input type="color" id="textColor" value="#ffffff">
+              <input type="text" id="textColorHex" value="#ffffff" class="hex-input">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>字重</label>
+            <select id="fontWeight">
+              <option value="normal">常规</option>
+              <option value="bold" selected>粗体</option>
+                <option value="lighter">细体</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Logo水印设置 -->
+        <div class="tab-content" id="tab-logo">
+          <div class="form-group">
+            <label>上传 Logo 图片</label>
+            <div class="logo-upload-area" id="logoUploadArea">
+              <div class="logo-upload-placeholder" id="logoPlaceholder">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                <span>点击或拖拽上传 Logo</span>
+                <small>支持 PNG（透明）、JPG</small>
+              </div>
+              <img id="logoPreview" class="logo-preview hidden" alt="Logo预览">
+              <input type="file" id="logoInput" accept="image/*" hidden>
+            </div>
+          </div>
+          <div class="form-group hidden" id="logoSettingsGroup">
+            <label>Logo 大小比例</label>
+            <div class="slider-with-value">
+              <input type="range" id="logoSize" min="5" max="50" value="15">
+              <span class="slider-value" id="logoSizeValue">15%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 位置/显示设置 -->
+        <div class="tab-content" id="tab-position">
+          <div class="form-group">
+            <label>水印模式</label>
+            <div class="mode-switch">
+              <label class="radio-label">
+                <input type="radio" name="watermarkMode" value="single" checked>
+                <span>单张</span>
+              </label>
+              <label class="radio-label">
+                <input type="radio" name="watermarkMode" value="tiled">
+                <span>平铺/重复</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-group" id="positionGroup">
+            <label>水印位置</label>
+            <div class="position-grid">
+              <button class="pos-btn" data-pos="tl" title="左上">
+                <svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 3h8v8H3z"/></svg>
+                <span class="pos-label">左上</span>
+              </button>
+              <button class="pos-btn" data-pos="tc" title="上中">
+                <svg viewBox="0 0 24 24"><path fill="currentColor" d="M8 3h8v8H8z"/></svg>
+                <span class="pos-label">上中</span>
+              </button>
+              <button class="pos-btn" data-pos="tr" title="右上">
+                <svg viewBox="0 0 24 24"><path fill="currentColor" d="M13 3h8v8h-8z"/></svg>
+                <span class="pos-label">右上</span>
+              </button>
+              <button class="pos-btn" data-pos="ml" title="左中">
+                <svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 8h8v8H3z"/></svg>
+                <span class="pos-label">左中</span>
+              </button>
+              <button class="pos-btn active" data-pos="center" title="正中">
+                <svg viewBox="0 0 24 24"><path fill="currentColor" d="M8 8h8v8H8z"/></svg>
+                <span class="pos-label">正中</span>
+              </button>
+              <button class="pos-btn" data-pos="mr" title="右中">
+                <svg viewBox="0 0 24 24"><path fill="currentColor" d="M13 8h8v8h-8z"/></svg>
+                <span class="pos-label">右中</span>
+              </button>
+              <button class="pos-btn" data-pos="bl" title="左下">
+                <svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 13h8v8H3z"/></svg>
+                <span class="pos-label">左下</span>
+              </button>
+              <button class="pos-btn" data-pos="bc" title="下中">
+                <svg viewBox="0 0 24 24"><path fill="currentColor" d="M8 13h8v8H8z"/></svg>
+                <span class="pos-label">下中</span>
+              </button>
+              <button class="pos-btn" data-pos="br" title="右下">
+                <svg viewBox="0 0 24 24"><path fill="currentColor" d="M13 13h8v8h-8z"/></svg>
+                <span class="pos-label">右下</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group hidden" id="tileSpacingGroup">
+            <label>平铺间距</label>
+            <div class="slider-with-value">
+              <input type="range" id="tileSpacing" min="10" max="300" value="80">
+              <span class="slider-value" id="tileSpacingValue">80px</span>
+            </div>
+          </div>
+
+          <div class="form-group hidden" id="paddingGroup">
+            <label>内边距</label>
+            <div class="slider-with-value">
+              <input type="range" id="padding" min="0" max="100" value="30">
+              <span class="slider-value" id="paddingValue">30px</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>透明度</label>
+            <div class="slider-with-value">
+              <input type="range" id="opacity" min="0" max="100" value="50">
+              <span class="slider-value" id="opacityValue">50%</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>旋转角度</label>
+            <div class="slider-with-value">
+              <input type="range" id="rotation" min="-180" max="180" value="0">
+              <span class="slider-value" id="rotationValue">0°</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 导出设置 -->
+        <div class="tab-content" id="tab-export">
+          <div class="form-group">
+            <label>输出格式</label>
+            <select id="outputFormat">
+              <option value="image/png">PNG（无损，支持透明）</option>
+              <option value="image/jpeg" selected>JPEG（有损，体积小）</option>
+              <option value="image/webp">WebP（新一代，体积更小）</option>
+            </select>
+          </div>
+          <div class="form-group" id="qualityGroup">
+            <label>压缩质量</label>
+            <div class="slider-with-value">
+              <input type="range" id="quality" min="10" max="100" value="90">
+              <span class="slider-value" id="qualityValue">90%</span>
+            </div>
+            <small class="hint-text">PNG 为无损格式，不支持质量调节</small>
+          </div>
+        </div>
+      </div>
+
+      <!-- 导出按钮区 -->
+      <div class="export-actions">
+        <button class="btn btn-primary btn-lg" id="downloadSingleBtn" disabled>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>下载当前图</span>
+        </button>
+        <button class="btn btn-secondary btn-lg" id="downloadBatchBtn" disabled>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+            <line x1="2" y1="2" x2="22" y2="22"></line>
+          </svg>
+          <span>批量下载 ZIP</span>
+        </button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 进度弹窗 -->
+  <div class="modal-overlay hidden" id="progressModal">
+    <div class="modal">
+      <div class="modal-body">
+        <div class="spinner"></div>
+        <p id="progressText">处理中...</p>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 提示 Toast -->
+  <div class="toast hidden" id="toast"></div>
+
+  <!-- 放大预览弹窗 -->
+  <div class="zoom-modal hidden" id="zoomModal">
+    <div class="zoom-modal-header">
+      <span class="zoom-modal-title" id="zoomModalTitle">放大预览</span>
+      <button class="zoom-modal-close" id="zoomModalClose">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div class="zoom-modal-body">
+      <canvas id="zoomCanvas"></canvas>
+    </div>
+  </div>
+
+  <!-- Logo 图标 -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💧</text></svg>">
+
+  <script src="js/watermark.js"></script>
+  <script src="js/export.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
