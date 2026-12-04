@@ -28,6 +28,10 @@
 
 <img src="assets/screenshots/position-tiled.png" alt="位置与平铺" width="100%" />
 
+**导出设置 Tab**
+
+<img src="assets/screenshots/out.png" alt="导出设置" width="100%" />
+
 ## 🚀 快速开始
 
 ### 方式一：直接打开
