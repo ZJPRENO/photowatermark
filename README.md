@@ -16,19 +16,17 @@
 
 ## 🖥️ 界面预览
 
-> 💡 **截图占位**：以下界面截图请运行项目后手动截取替换
-
-**主界面（三栏布局）**
+**主界面（Material 3 三栏布局）**
 
 <img src="assets/screenshots/main-ui.png" alt="主界面" width="100%" />
 
-**文字水印设置**
+**文字水印设置 Tab**
 
-<img src="assets/screenshots/text-watermark.png" alt="文字水印" width="48%" />
+<img src="assets/screenshots/text-watermark.png" alt="文字水印" width="100%" />
 
-**位置选择 & 平铺模式**
+**位置/显示设置 Tab**
 
-<img src="assets/screenshots/position-tiled.png" alt="位置与平铺" width="48%" />
+<img src="assets/screenshots/position-tiled.png" alt="位置与平铺" width="100%" />
 
 ## 🚀 快速开始
 
