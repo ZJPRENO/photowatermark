@@ -5,6 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>照片水印工具 - 免费在线批量加水印</title>
   <meta name="description" content="免费在线给照片添加水印，支持文字和Logo水印，批量处理多图片，可自定义颜色、字体、大小、透明度、位置和旋转角度。所有处理在浏览器本地完成，保护隐私。">
+  <!-- 固定使用浅色方案，避免系统深色模式影响表单控件配色 -->
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#F7F6FF">
+  <!--
+    主题首帧启动脚本（内联，必须早于样式表执行）：
+    在页面绘制前读取本地存储并写入 <html data-theme>，避免先闪默认主题再变色。
+    手动模式使用已保存的主题；自动模式按本地星期取当天主题。
+  -->
+  <script>
+    (function () {
+      var DAY_THEME = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+      var THEME_IDS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+      var themeId = 'mon';
+      try {
+        var raw = localStorage.getItem('pwt.theme.v1');
+        var saved = raw ? JSON.parse(raw) : null;
+        if (saved && saved.v === 1 && saved.mode === 'manual' && THEME_IDS.indexOf(saved.theme) !== -1) {
+          themeId = saved.theme;
+        } else {
+          themeId = DAY_THEME[new Date().getDay()];
+        }
+      } catch (e) {
+        // 存储不可用时按当天主题渲染，避免首帧闪成周一
+        themeId = DAY_THEME[new Date().getDay()];
+      }
+      document.documentElement.setAttribute('data-theme', themeId);
+    })();
+  </script>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="stylesheet" href="css/style.css">
   <!-- JSZip CDN，用于批量ZIP打包下载 -->
@@ -27,6 +55,15 @@
       </svg>
       <span>所有图片在本地浏览器处理，不会上传到服务器</span>
     </div>
+    <!-- 主题切换入口：显示当前主题与自动/手动状态 -->
+    <button class="theme-entry" id="themeEntryBtn" type="button" title="切换皮肤" aria-haspopup="dialog" aria-controls="themeDialog" aria-expanded="false">
+      <span class="theme-entry-dot" id="themeEntryDot"></span>
+      <span class="theme-entry-label" id="themeEntryLabel">周一 · 晨雾蓝</span>
+      <span class="theme-entry-mode" id="themeEntryMode">自动</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="6 9 12 15 18 9"></polyline>
+      </svg>
+    </button>
   </header>
 
   <!-- 主内容区 -->
@@ -171,6 +208,8 @@
               <input type="color" id="textColor" value="#ffffff">
               <input type="text" id="textColorHex" value="#ffffff" class="hex-input">
             </div>
+            <!-- 显式将当前皮肤主色写入水印文字颜色，避免换肤自动改变导出结果 -->
+            <button class="btn-link theme-color-apply" id="useThemeColorBtn" type="button">使用主题色</button>
           </div>
           <div class="form-group">
             <label>字重</label>
@@ -377,11 +416,47 @@
     </div>
   </div>
 
+  <!-- 主题选择弹窗（7 天皮肤） -->
+  <div class="theme-dialog-overlay hidden" id="themeDialog" role="dialog" aria-modal="true" aria-labelledby="themeDialogTitle">
+    <div class="theme-dialog">
+      <div class="theme-dialog-header">
+        <span class="theme-dialog-title" id="themeDialogTitle">选择皮肤</span>
+        <button class="theme-dialog-close" id="themeDialogClose" type="button" aria-label="关闭">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="theme-dialog-body">
+        <!-- 自动跟随星期开关 -->
+        <div class="theme-auto-row">
+          <div class="theme-auto-text">
+            <span class="theme-auto-title">跟随星期自动切换</span>
+            <small class="theme-auto-desc" id="themeAutoDesc">今天是周一，自动使用晨雾蓝</small>
+          </div>
+          <label class="theme-switch">
+            <input type="checkbox" id="themeAutoToggle" checked aria-label="跟随星期自动切换">
+            <span class="theme-switch-track"></span>
+          </label>
+        </div>
+        <!-- 7 天主题卡片，由 theme.js 生成 -->
+        <div class="theme-grid" id="themeGrid"></div>
+        <!-- 当前状态与恢复自动入口 -->
+        <div class="theme-status">
+          <span class="theme-status-text" id="themeStatusText"></span>
+          <button class="btn-link theme-restore hidden" id="themeRestoreBtn" type="button">恢复跟随星期</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Logo 图标 -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💧</text></svg>">
 
   <script src="js/watermark.js"></script>
   <script src="js/export.js"></script>
+  <script src="js/theme.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
