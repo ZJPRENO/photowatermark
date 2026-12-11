@@ -79,6 +79,12 @@
           </svg>
         </button>
         <input type="file" id="fileInput" accept="image/*" multiple hidden>
+        <!--
+          目录选择输入：webkitdirectory/directory 让浏览器弹出文件夹选择框，
+          选中的目录会被递归展开成文件列表（含非图片文件，由 main.js 统一过滤）。
+          不设置 accept：目录型输入会忽略 accept，显式省略避免部分浏览器把文件夹置灰。
+        -->
+        <input type="file" id="folderInput" multiple webkitdirectory directory hidden>
       </div>
 
       <!-- 图片列表 -->
@@ -393,6 +399,38 @@
         <div class="progress-bar">
           <div class="progress-fill" id="progressFill" style="width: 0%"></div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!--
+    选择期加载弹窗：点击"选择图片/选择文件夹"到 change 返回之间的居中加载态。
+    注意：系统对话框与 Chrome"将 N 个文件上传到此网站？"气泡期间页面被挂起无法重绘，
+    本弹窗只在点击后、对话框弹出前的一帧内可见，返回页面后继续显示"正在读取文件列表"。
+  -->
+  <div class="modal-overlay hidden" id="importLoadingModal" role="dialog" aria-modal="true" aria-label="正在准备导入">
+    <div class="modal import-modal">
+      <div class="modal-body">
+        <div class="spinner"></div>
+        <p id="importLoadingText">等待选择文件…</p>
+        <button class="btn btn-secondary import-loading-cancel" id="importLoadingCancel" type="button">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!--
+    导入进度弹窗：选择文件/文件夹后显示居中遮罩弹窗与进度条。
+    导入进行中按钮为禁用态，且点击遮罩/按 ESC 不会关闭；
+    导入结束后按钮变为"确认"，确认按钮、遮罩、ESC 三者都可关闭。
+  -->
+  <div class="modal-overlay hidden" id="importProgressModal" role="dialog" aria-modal="true" aria-label="图片导入进度">
+    <div class="modal import-modal">
+      <div class="modal-body">
+        <p id="importProgressText">正在读取 0 / 0（0%）</p>
+        <div class="progress-bar" id="importProgressBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="progress-fill" id="importProgressFill" style="width: 0%"></div>
+        </div>
+        <button class="btn btn-primary import-modal-ok" id="importProgressOkBtn" type="button" disabled>导入中…</button>
       </div>
     </div>
   </div>

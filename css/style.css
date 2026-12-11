@@ -1051,6 +1051,31 @@ input[type="color"]:hover {
   transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* ====== 导入进度弹窗（选文件 / 选文件夹读取期间） ====== */
+/* 复用 .modal-overlay / .modal / .progress-bar 的 M3 Token 样式，仅补充宽度与按钮布局 */
+.import-modal {
+  /* 桌面 360px，窄屏自动收缩到视口内，避免移动端溢出 */
+  width: min(360px, calc(100vw - 32px));
+  min-width: 0;
+}
+
+.import-modal-ok {
+  width: 100%;
+  margin-top: 18px;
+}
+
+/* 导入进度文案：等宽数字，避免 9 → 10、999 → 1000 时文字宽度跳动 */
+.import-modal .modal-body p {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ====== 选择期加载弹窗 ====== */
+/* 复用 .modal-overlay/.modal/.spinner 的 M3 Token；弹窗内只有一个"取消"按钮 */
+.import-loading-cancel {
+  width: 100%;
+  margin-top: 18px;
+}
+
 /* ====== Material 3 Snackbar/Toast ====== */
 .toast {
   position: fixed;
