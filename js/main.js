@@ -90,6 +90,11 @@
   const zoomModalClose = $('zoomModalClose');
   const zoomModalTitle = $('zoomModalTitle');
   const zoomCanvas = $('zoomCanvas');
+  // 放大预览的缩放控件（缩小 / 比例复位 / 放大）
+  const zoomModalBody = $('zoomModalBody');
+  const zoomOutBtn = $('zoomOutBtn');
+  const zoomInBtn = $('zoomInBtn');
+  const zoomResetBtn = $('zoomResetBtn');
 
   // 侧边栏
   const emptyListTip = $('emptyListTip');
@@ -371,6 +376,9 @@
   /** 选择框未打开的兜底判定时长（毫秒）：这段时间内无任何对话框信号即强制复位 */
   const PICKER_OPEN_WATCHDOG = 1500;
 
+  /** 对话框返回后等待 change 的探测时长（毫秒）：超时且无 change 视为用户取消 */
+  const PICK_CANCEL_PROBE = 700;
+
   /** 是否正在等待系统对话框返回或文件枚举完成 */
   let isPickingFiles = false;
 
@@ -382,6 +390,9 @@
 
   /** 选择框看门狗定时器句柄 */
   let pickerOpenTimer = null;
+
+  /** 对话框返回后等待 change 的探测定时器句柄 */
+  let pickCancelProbeTimer = null;
 
   /**
    * 显示选择期加载弹窗并重置文案
@@ -410,13 +421,17 @@
   }
 
   /**
-   * 复位选择期状态：清理看门狗、关闭加载弹窗
+   * 复位选择期状态：清理看门狗与取消探测、关闭加载弹窗
    * 成功/取消/异常/看门狗超时都走这里，确保不会永久卡在加载态
    */
   function resetPickerState() {
     if (pickerOpenTimer) {
       clearTimeout(pickerOpenTimer);
       pickerOpenTimer = null;
+    }
+    if (pickCancelProbeTimer) {
+      clearTimeout(pickCancelProbeTimer);
+      pickCancelProbeTimer = null;
     }
     isPickingFiles = false;
     pickChangeReceived = false;
@@ -425,7 +440,7 @@
   }
 
   /**
-   * 用户主动取消等待（弹窗「取消」按钮 / 点遮罩 / 按 ESC）
+   * 用户主动取消等待（弹窗「取消」按钮 / 点遮罩 / 按 ESC / input 的 cancel 事件）
    * 取消后不弹任何汇总提示，界面恢复原状；若 change 迟到返回仍会照常导入
    */
   function cancelPickerLoading() {
@@ -433,13 +448,38 @@
   }
 
   /**
-   * 打开系统文件/文件夹选择对话框
+   * 在用户手势内同步打开系统选择框
    * 关键：input.click() 必须与点击事件在同一个任务内同步执行（用户激活校验），
    * 放进 rAF/setTimeout 会被 Chrome 静默拒绝并导致永久卡住
    * @param {HTMLInputElement} input - 文件或目录输入框
+   * @returns {boolean} 是否成功触发（浏览器拒绝时 click() 本身不抛错，这里只兜同步异常）
    */
-  function openPickerWithLoading(input) {
-    if (!input || isPickingFiles) return;
+  function clickInputInGesture(input) {
+    try {
+      input.click();
+      return true;
+    } catch (err) {
+      console.error(err);
+      return false;
+    }
+  }
+
+  /**
+   * 打开系统选择框，并按入口决定是否显示选择期加载弹窗
+   * 选择图片文件/拖拽通常只有一两张图，不打扰用户；只有选择文件夹才显示等待弹窗
+   * @param {HTMLInputElement} input - 文件或目录输入框
+   * @param {boolean} useLoading - true 显示居中加载弹窗并启用看门狗（目录选择）
+   */
+  function openPickerWithLoading(input, useLoading) {
+    if (!input) return;
+
+    // 文件选择：直接打开对话框，不进入任何等待态，change 到达后正常走导入
+    if (!useLoading) {
+      clickInputInGesture(input);
+      return;
+    }
+
+    if (isPickingFiles) return;
 
     isPickingFiles = true;
     pickChangeReceived = false;
@@ -447,10 +487,7 @@
     showPickerLoading('等待选择文件…');
 
     // 同步触发：保留本次点击带来的用户激活，避免浏览器拒绝打开文件选择框
-    try {
-      input.click();
-    } catch (err) {
-      console.error(err);
+    if (!clickInputInGesture(input)) {
       resetPickerState();
       showToast('未能打开系统选择框，请重试');
       return;
@@ -468,14 +505,21 @@
 
   /**
    * 系统对话框返回后的处理（window focus / visibilitychange 调用）
-   * 只切换文案，弹窗与「取消」按钮继续保留：
-   * 从点"上传"到 change 到达之间（Chrome 枚举几万个文件）加载弹窗始终保持。
+   * 切文案后启动短延时探测：700ms 内既没有 change 也没有 cancel 事件，
+   * 视为用户已取消选择，自动复位并关闭弹窗（不需要用户手动点「取消」）
    */
   function handlePickerFocusBack() {
     if (!isPickingFiles || pickChangeReceived) return;
 
     pickerDialogSeen = true;
     updatePickerLoadingText('正在读取文件列表，请稍候…');
+
+    if (pickCancelProbeTimer) clearTimeout(pickCancelProbeTimer);
+    pickCancelProbeTimer = setTimeout(function() {
+      pickCancelProbeTimer = null;
+      if (!isPickingFiles || pickChangeReceived) return;
+      resetPickerState();
+    }, PICK_CANCEL_PROBE);
   }
 
   /**
@@ -700,11 +744,13 @@
   function triggerFolderPick() {
     // 'webkitdirectory' in folderInput 用于检测当前浏览器是否支持目录选择
     if (folderInput && 'webkitdirectory' in folderInput) {
-      openPickerWithLoading(folderInput);
+      // 目录选择：显示"等待选择文件…"加载弹窗
+      openPickerWithLoading(folderInput, true);
       return;
     }
     showToast('当前浏览器不支持选择文件夹，请改用选择图片');
-    openPickerWithLoading(fileInput);
+    // 回退到普通文件选择：不显示等待弹窗
+    openPickerWithLoading(fileInput, false);
   }
 
   /**
@@ -982,13 +1028,19 @@
     initTabs();
 
     // --- 图片上传 ---
-    // 点按钮先渲染加载态，再延迟触发系统对话框，避免弹出前无反馈
+    // 选择图片文件：直接打开对话框，不显示等待弹窗（通常只有一两张图，弹窗反而打断体验）
     selectFilesBtn.addEventListener('click', function() {
-      openPickerWithLoading(fileInput);
+      openPickerWithLoading(fileInput, false);
     });
 
     fileInput.addEventListener('change', function(e) {
       handlePickedFiles(e.target.files, fileInput);
+    });
+
+    // 用户在选择框中点"取消"：现代 Chrome/Edge 会在 input 上派发 cancel 事件，
+    // 这是最可靠的取消信号，收到即复位（不支持的浏览器不会触发，不影响正常导入）
+    fileInput.addEventListener('cancel', function() {
+      resetPickerState();
     });
 
     // 目录选择输入：webkitdirectory 会把目录下所有文件一次性返回，
@@ -997,12 +1049,16 @@
       handlePickedFiles(e.target.files, folderInput);
     });
 
-    // 预览区空状态按钮 - 选择图片
-    previewSelectBtn.addEventListener('click', function() {
-      openPickerWithLoading(fileInput);
+    folderInput.addEventListener('cancel', function() {
+      resetPickerState();
     });
 
-    // 预览区空状态按钮 - 选择文件夹
+    // 预览区空状态按钮 - 选择图片（同样不显示等待弹窗）
+    previewSelectBtn.addEventListener('click', function() {
+      openPickerWithLoading(fileInput, false);
+    });
+
+    // 预览区空状态按钮 - 选择文件夹（唯一显示等待弹窗的入口）
     previewFolderBtn.addEventListener('click', triggerFolderPick);
 
     // 系统对话框关闭后的兜底：window focus 与 visibilitychange 两条路径都处理一次，
@@ -1058,21 +1114,94 @@
 
     // --- 放大预览 ---
     /**
+     * 放大预览的缩放档位（100% = 图片刚好完整适应弹窗可视区）
+     * 下限 50% 避免缩到看不清，上限 300% 避免画布像素被过度放大而发虚
+     */
+    const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
+    /** 100% 所在档位下标：打开弹窗与点击比例徽标时复位到这里 */
+    const ZOOM_BASE_INDEX = ZOOM_STEPS.indexOf(1);
+
+    /** 当前缩放档位下标 */
+    let zoomStepIndex = ZOOM_BASE_INDEX;
+
+    /**
+     * 把当前缩放档位应用到放大预览画布
+     * 计算方式：先求"图片完整适应可视区"的显示尺寸作为 100% 基准，再乘以当前档位；
+     * 画布改为显式宽高并取消 max 限制，超出可视区后由弹窗 body 滚动查看
+     * @param {boolean} keepCenter - true 时保持缩放前后的视图中心，false 时回到初始位置
+     */
+    function applyZoomSize(keepCenter) {
+      if (zoomCanvas.width === 0 || zoomCanvas.height === 0) return;
+
+      // 用计算样式取 body 内边距，兼容移动端可能的 padding 调整
+      const bodyStyle = window.getComputedStyle(zoomModalBody);
+      const padX = parseFloat(bodyStyle.paddingLeft) + parseFloat(bodyStyle.paddingRight);
+      const padY = parseFloat(bodyStyle.paddingTop) + parseFloat(bodyStyle.paddingBottom);
+      const availW = zoomModalBody.clientWidth - padX;
+      const availH = zoomModalBody.clientHeight - padY;
+      if (availW <= 0 || availH <= 0) return;
+
+      // 记录缩放前视图中心在整体内容中的比例，缩放后还原到同一观察位置
+      const prevScrollW = zoomModalBody.scrollWidth || 1;
+      const prevScrollH = zoomModalBody.scrollHeight || 1;
+      const centerRatioX = (zoomModalBody.scrollLeft + zoomModalBody.clientWidth / 2) / prevScrollW;
+      const centerRatioY = (zoomModalBody.scrollTop + zoomModalBody.clientHeight / 2) / prevScrollH;
+
+      const level = ZOOM_STEPS[zoomStepIndex];
+      // 100% 基准：完整放下图片，且小图不强行拉伸（fitScale 最大为 1）
+      const fitScale = Math.min(availW / zoomCanvas.width, availH / zoomCanvas.height, 1);
+      zoomCanvas.style.maxWidth = 'none';
+      zoomCanvas.style.maxHeight = 'none';
+      zoomCanvas.style.width = Math.max(1, Math.round(zoomCanvas.width * fitScale * level)) + 'px';
+      zoomCanvas.style.height = Math.max(1, Math.round(zoomCanvas.height * fitScale * level)) + 'px';
+
+      // 同步比例显示与边界按钮状态
+      zoomResetBtn.textContent = Math.round(level * 100) + '%';
+      zoomOutBtn.disabled = zoomStepIndex <= 0;
+      zoomInBtn.disabled = zoomStepIndex >= ZOOM_STEPS.length - 1;
+
+      if (keepCenter) {
+        zoomModalBody.scrollLeft = centerRatioX * zoomModalBody.scrollWidth - zoomModalBody.clientWidth / 2;
+        zoomModalBody.scrollTop = centerRatioY * zoomModalBody.scrollHeight - zoomModalBody.clientHeight / 2;
+      }
+    }
+
+    /**
+     * 按步数切换缩放档位
+     * @param {number} delta - 正数放大、负数缩小；到达边界档位后不再变化
+     */
+    function stepZoom(delta) {
+      const nextIndex = Math.min(ZOOM_STEPS.length - 1, Math.max(0, zoomStepIndex + delta));
+      if (nextIndex === zoomStepIndex) return;
+      zoomStepIndex = nextIndex;
+      applyZoomSize(true);
+    }
+
+    /**
+     * 复位到 100%（适应可视区）并回到初始居中位置
+     */
+    function resetZoom() {
+      zoomStepIndex = ZOOM_BASE_INDEX;
+      applyZoomSize(false);
+      zoomModalBody.scrollLeft = 0;
+      zoomModalBody.scrollTop = 0;
+    }
+
+    /**
      * 打开放大预览弹窗
-     * 将当前 canvas 水印渲染结果绘制到 zoomCanvas
+     * 将当前 canvas 水印渲染结果绘制到 zoomCanvas，并复位到 100% 缩放
      */
     function openZoomModal() {
       if (state.selectedIndex < 0 || !state.images[state.selectedIndex]) return;
       const current = state.images[state.selectedIndex];
       zoomModalTitle.textContent = current.name;
-      // 使用更大尺寸的 canvas 以获得清晰画质
-      const img = current.image;
-      const maxDim = Math.max(img.naturalWidth, img.naturalHeight);
-      const scale = maxDim > 2000 ? 1 : (2000 / maxDim);
-      zoomCanvas.width = Math.round(img.naturalWidth * scale);
-      zoomCanvas.height = Math.round(img.naturalHeight * scale);
-      window.Watermark.renderPreview(zoomCanvas, img, state.watermarkCfg);
+      // renderPreview 内部会按原图像素尺寸重置 canvas 宽高，保证放大查看时有足够细节
+      window.Watermark.renderPreview(zoomCanvas, current.image, state.watermarkCfg);
+      // 每次打开都回到 100%，避免沿用上一张图的缩放档位
+      zoomStepIndex = ZOOM_BASE_INDEX;
       zoomModal.classList.remove('hidden');
+      // 弹窗显示后 body 才有实际尺寸，此时才能计算"适应可视区"的基准大小
+      applyZoomSize(false);
     }
 
     /**
@@ -1085,6 +1214,14 @@
     previewZoomBtn.addEventListener('click', openZoomModal);
     previewCanvas.addEventListener('dblclick', openZoomModal); // 双击 canvas 也可放大
     zoomModalClose.addEventListener('click', closeZoomModal);
+    // 缩放按钮：点击只改变档位，事件在头部栏内不会冒泡到遮罩关闭逻辑
+    zoomOutBtn.addEventListener('click', function() { stepZoom(-1); });
+    zoomInBtn.addEventListener('click', function() { stepZoom(1); });
+    zoomResetBtn.addEventListener('click', resetZoom);
+    // 窗口尺寸变化时按当前档位重新适配，保持视图中心不变
+    window.addEventListener('resize', function() {
+      if (!zoomModal.classList.contains('hidden')) applyZoomSize(true);
+    });
     zoomModal.addEventListener('click', function(e) {
       // 点击遮罩关闭
       if (e.target === zoomModal) closeZoomModal();

@@ -1248,6 +1248,7 @@ input[type="color"]:hover {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   padding: 16px 24px;
   background: color-mix(in srgb, var(--inverse-surface) 90%, transparent);
   color: var(--inverse-on-surface);
@@ -1255,9 +1256,71 @@ input[type="color"]:hover {
 }
 
 .zoom-modal-title {
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 14px;
   font-weight: 500;
   opacity: 0.85;
+  /* 文件名过长时省略，避免挤压右侧缩放工具与关闭按钮 */
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 缩放工具组：深色头部上的胶囊容器，沿用 Material 3 圆角与 State Layer */
+.zoom-modal-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+}
+
+/* 缩小/放大按钮：圆形图标按钮，与关闭按钮的深色悬浮态保持一致 */
+.zoom-tool-btn {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--inverse-on-surface);
+  cursor: pointer;
+  transition: background 0.15s, opacity 0.15s;
+}
+
+.zoom-tool-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* 达到最小/最大缩放档位时置灰且不可点击 */
+.zoom-tool-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* 中间比例徽标：同时作为一键复位按钮 */
+.zoom-tool-ratio {
+  min-width: 54px;
+  height: 32px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--inverse-on-surface);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.zoom-tool-ratio:hover {
+  background: rgba(255, 255, 255, 0.2);
 }
 
 .zoom-modal-close {
@@ -1298,6 +1361,12 @@ input[type="color"]:hover {
   max-height: 100%;
   border-radius: var(--radius-lg);
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+  /*
+    margin:auto 做安全居中：内容小于可视区时居中显示；
+    放大超出可视区时自动贴顶贴左，使弹窗 body 可以完整滚动查看，不会被裁掉左上角
+  */
+  margin: auto;
+  flex-shrink: 0;
 }
 
 /* ============================================================
